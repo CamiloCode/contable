@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.env
+.DS_Store
+# Archivos Excel reales (pueden contener datos sensibles)
+data/**
+!data/**/
+!data/**/.gitkeep
+
+# Archivos temporales de Excel
+~$*
