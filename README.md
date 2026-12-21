@@ -1,7 +1,16 @@
-# contable
+# contable: SAE Plus → World Office (terceros y facturas)
 
-Conversión de archivos Excel contables en Node.js + TypeScript: genera la importación de terceros
-de World Office a partir del reporte de facturación de SAE Plus.
+Conversión de archivos Excel contables en Node.js + TypeScript. A partir del reporte mensual de
+facturación de SAE Plus genera los archivos para cargar en World Office:
+
+1. **Terceros** (`npm run terceros`): los clientes nuevos del mes, sobre la plantilla oficial de
+   importación de terceros.
+2. **Facturas** (`npm run facturas`): el cargue masivo de facturas de venta (Encabezados,
+   Movimientos de Inventarios y Detalles del Pago), con las notas crédito aparte para ingresarlas
+   a mano.
+
+Orden mensual: generar y subir primero los terceros, después las facturas (cada cliente de una
+factura debe existir como tercero en World Office).
 
 ## Requisitos
 
@@ -31,20 +40,26 @@ src/
 ├── domain/                     # Negocio puro, sin dependencias externas
 │   ├── sae-plus/               # Facturación SAE Plus: SaePlusBillingRecord, SaePlusCustomer, BillingPeriod...
 │   ├── world-office/           # Terceros: WorldOfficeThirdParty (existente), ThirdPartyImport (a cargar),
-│   │                           #   catálogos (ciudades, actividades, tipos) y regla de correo
+│   │                           #   catálogos (ciudades, actividades, tipos) y regla de correo;
+│   │                           #   facturas: InvoiceImport (encabezado, movimientos, pagos) y
+│   │                           #   reparto en archivos de máximo 7000 filas por pestaña
 │   ├── conversion/             # Reglas SAE Plus -> World Office: NIT sin DV, nombres, ciudad,
-│   │                           #   dirección sin comas, clientes nuevos, toThirdPartyImport
+│   │                           #   dirección sin comas, clientes nuevos, toThirdPartyImport,
+│   │                           #   FVV/NC, toInvoiceImport (productos, IVA y totales)
 │   └── errors/                 # AppError (base de los errores esperados)
 ├── application/
 │   ├── ports/                  # Interfaces que la aplicación necesita (las implementa infrastructure)
 │   ├── rejected/               # RejectedRecord y cómo se arman los rechazados
-│   └── use-cases/              # FindNewCustomersUseCase, GenerateThirdPartiesFileUseCase
+│   └── use-cases/              # FindNewCustomersUseCase, GenerateThirdPartiesFileUseCase,
+│                               #   GenerateInvoicesFileUseCase
 ├── infrastructure/             # Adaptadores (Excel)
 │   ├── excel/                  # Genérico: lector ExcelJS, escritor sobre plantilla (XML), parser tabular
-│   ├── sae-plus/               # Layout + esquema del reporte -> BillingReportSource
+│   ├── sae-plus/               # Layout + esquema del reporte -> BillingReportSource;
+│   │                           #   copia de filas de notas crédito -> BillingReportRowsWriter
 │   ├── world-office/
 │   │   ├── third-parties-export/  # Exportación "Empresas y personas" -> ExistingThirdPartiesSource
-│   │   └── third-parties-import/  # Plantilla de importación: layout, validador y writers
+│   │   ├── third-parties-import/  # Plantilla de importación: layout, validador y writers
+│   │   └── invoices-import/       # Plantilla de facturas (3 pestañas) -> InvoiceImportWriter
 │   └── rejected/               # Archivo de rechazados -> RejectedRecordsWriter
 ├── config/defaults.ts          # Valores por defecto editables (se inyectan en el caso de uso)
 ├── shared/                     # Utilidades puras (texto, fechas, tipos)
@@ -63,6 +78,9 @@ Puertos de `application/ports` y su adaptador:
 | `ThirdPartyImportValidator`  | `ZodThirdPartyImportValidator` (reglas de la plantilla)                        |
 | `ThirdPartyImportWriter`     | `TemplateThirdPartiesFileWriter` (por defecto) o `PlainThirdPartiesFileWriter` |
 | `RejectedRecordsWriter`      | `ExcelRejectedRecordsWriter`                                                   |
+| `ThirdPartyImportSource`     | `createThirdPartyImportSource` (terceros nuevos del mes ya generados)          |
+| `InvoiceImportWriter`        | `TemplateInvoicesFileWriter` (plantilla de facturas)                           |
+| `BillingReportRowsWriter`    | `ExcelBillingReportRowsWriter` (filas de SAE Plus, p. ej. notas crédito)       |
 
 - **SRP**: leer, convertir, validar y escribir son piezas separadas.
 - **OCP**: un nuevo formato de Excel = layout + esquema Zod + `ExcelSheetSource`, sin tocar el dominio.
